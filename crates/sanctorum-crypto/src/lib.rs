@@ -3,8 +3,15 @@
 //! Pure Rust cryptographic primitives for Sanctorum.
 //!
 //! Trust boundary (ADR-0001, ADR-0002): this crate performs no filesystem,
-//! network, clock, or terminal I/O. Cryptographic primitives land in Phase 1
-//! after `docs/test-strategy/001-crypto-core.md` is approved.
+//! network, clock, or terminal I/O.
+
+pub mod aead;
+pub mod error;
+pub mod kdf;
+pub mod keyslot;
+pub mod recovery;
+pub mod rng;
+pub mod secret;
 
 /// Current cryptographic format version supported by this crate.
 pub const CRYPTO_FORMAT_VERSION: u16 = 1;
