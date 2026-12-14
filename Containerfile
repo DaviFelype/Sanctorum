@@ -2,7 +2,7 @@
 # Base images are pinned by digest; Dependabot bumps them with a 7-day cooldown.
 
 # --- Build: compile static pure-Rust musl binary ------------------------------
-FROM docker.io/library/rust:1.99.1-alpine3.21@sha256:ca6b16892e45db874bfa2bc2d2e591c2e9cd7e3ace77f9bac62e4e81bc893d89 AS build
+FROM docker.io/library/rust:1.100.1-alpine3.21@sha256:ee8a7478373f5dd94e46fdea48778a0f01714a98c87103fe3906613aa39eca35 AS build
 
 WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
