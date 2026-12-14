@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# Hardened ephemeral container launcher for Sanctorum (ADR-0003, ADR-0004).
+# Defaults to rootless Podman; supports Docker via SANCTORUM_ENGINE=docker.
+# Never mounts Wayland/X11 sockets and never passes secrets via args or env.
+set -euo pipefail
+
+readonly IMAGE="${SANCTORUM_IMAGE:-ghcr.io/davifelype/sanctorum:latest}"
+readonly DATA_DIR="${SANCTORUM_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/sanctorum}"
+readonly CLIPBOARD_TTL="${SANCTORUM_CLIPBOARD_TTL:-25}"
+
+engine="${SANCTORUM_ENGINE:-}"
+if [[ -z $engine ]]; then
+  if command -v podman >/dev/null 2>&1; then
+    engine=podman
+  elif command -v docker >/dev/null 2>&1; then
+    engine=docker
+  else
+    printf 'sanctorum: neither podman nor docker was found\n' >&2
+    exit 1
+  fi
+fi
+
+# Ensure vault directory exists with strict 0700 permissions (owner only).
+mkdir -p -m 0700 "$DATA_DIR"
+chmod 0700 "$DATA_DIR"
+
+mounts=(
+  --volume "$DATA_DIR:/vault:rw"
+)
+
+# Optional read-only keyfile mount via SANCTORUM_KEYFILE (never copied into container).
+if [[ -n ${SANCTORUM_KEYFILE:-} ]]; then
+  if [[ ! -f $SANCTORUM_KEYFILE ]]; then
+    printf 'sanctorum: keyfile not found: %s\n' "$SANCTORUM_KEYFILE" >&2
+    exit 2
+  fi
+  mounts+=(--volume "$SANCTORUM_KEYFILE:/run/secrets/keyfile:ro")
+fi
+
+tty_flags=(-i)
+if [[ -t 0 && -t 1 ]]; then
+  tty_flags+=(-t)
+fi
+
+userns_flags=()
+if [[ $engine == podman ]]; then
+  # Map container nonroot UID 65532 cleanly to the host user for /vault ownership.
+  userns_flags+=(--userns=keep-id:uid=65532,gid=65532)
+fi
+
+# Helper reserved for Phase 3/4 secure clipboard copy via host wl-copy + TTL clear.
+sanctorum_copy_ttl() {
+  command -v wl-copy >/dev/null 2>&1 || return 1
+  command -v sha256sum >/dev/null 2>&1 || return 1
+  local secret hash
+  secret="$(cat)"
+  hash="$(printf '%s' "$secret" | sha256sum | awk '{print $1}')"
+  printf '%s' "$secret" | wl-copy --sensitive
+  unset secret
+  (
+    sleep "$CLIPBOARD_TTL"
+    current_hash="$(wl-paste --no-newline 2>/dev/null | sha256sum | awk '{print $1}' || true)"
+    if [[ $current_hash == "$hash" ]]; then
+      wl-copy --clear
+    fi
+  ) >/dev/null 2>&1 &
+}
+
+exec "$engine" run --rm \
+  "${tty_flags[@]}" \
+  "${userns_flags[@]}" \
+  --network=none \
+  --read-only \
+  --cap-drop=ALL \
+  --security-opt no-new-privileges \
+  --ulimit core=0 \
+  --pids-limit=64 \
+  --memory=256m \
+  --env "TERM=${TERM:-xterm-256color}" \
+  "${mounts[@]}" \
+  "$IMAGE" "$@"

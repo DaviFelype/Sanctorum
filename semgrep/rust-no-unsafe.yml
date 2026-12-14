@@ -1,0 +1,8 @@
+rules:
+  - id: rust-no-unsafe
+    languages: [rust]
+    pattern: |
+      unsafe { ... }
+    message: >-
+      Unsafe Rust is forbidden across the Sanctorum workspace (ADR-0001).
+    severity: ERROR

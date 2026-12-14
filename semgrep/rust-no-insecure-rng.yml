@@ -1,0 +1,13 @@
+rules:
+  - id: rust-no-insecure-rng
+    languages: [rust]
+    pattern-either:
+      - pattern: SmallRng::from_entropy()
+      - pattern: SmallRng::seed_from_u64(...)
+      - pattern: StdRng::seed_from_u64(...)
+      - pattern: rand::rngs::SmallRng::seed_from_u64(...)
+      - pattern: rand::rngs::StdRng::seed_from_u64(...)
+    message: >-
+      Never use non-cryptographic or fixed-seed RNGs in a password manager
+      (ADR-0002). Use OsRng / getrandom directly.
+    severity: ERROR
