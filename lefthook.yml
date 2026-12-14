@@ -1,0 +1,32 @@
+# Git hooks. Installed by scripts/bootstrap.sh (`lefthook install`).
+pre-commit:
+  parallel: true
+  jobs:
+    - name: gitleaks
+      run: gitleaks git --pre-commit --staged --redact --no-banner
+
+    - name: rustfmt
+      glob: "*.rs"
+      run: cargo fmt --all -- --check
+
+    # Clippy compiles build scripts and proc macros, so it runs sandboxed.
+    - name: clippy
+      glob: "*.rs"
+      run: scripts/sandbox.sh cargo clippy --all-targets --all-features -- -D warnings
+
+    - name: hadolint
+      glob: "Containerfile"
+      run: hadolint Containerfile
+
+    - name: actionlint
+      glob: ".github/workflows/*.{yml,yaml}"
+      run: actionlint {staged_files}
+
+    - name: zizmor
+      glob: ".github/workflows/*.{yml,yaml}"
+      run: zizmor --offline {staged_files}
+
+commit-msg:
+  jobs:
+    - name: conventional-commit
+      run: cog verify --file {1}

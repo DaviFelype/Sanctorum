@@ -1,0 +1,15 @@
+[package]
+name = "sanctorum-vault"
+description = "Domain model, vault format, envelope encryption, and audit log for Sanctorum"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+sanctorum-crypto = { path = "../sanctorum-crypto" }
+
+[lints]
+workspace = true

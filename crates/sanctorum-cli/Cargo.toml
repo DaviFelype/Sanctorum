@@ -1,0 +1,19 @@
+[package]
+name = "sanctorum-cli"
+description = "Offline CLI and TUI binary for Sanctorum"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "sanctorum"
+path = "src/main.rs"
+
+[dependencies]
+sanctorum-vault = { path = "../sanctorum-vault" }
+
+[lints]
+workspace = true

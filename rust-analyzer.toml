@@ -1,0 +1,5 @@
+# Keep rust-analyzer aligned with CI clippy checks.
+[check]
+command = "clippy"
+allTargets = true
+extraArgs = ["--", "-D", "warnings"]
