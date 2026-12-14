@@ -1,5 +1,7 @@
 //! Operating-system CSPRNG helpers (`getrandom`).
 
+use zeroize::Zeroizing;
+
 use crate::error::CryptoError;
 
 /// Length in bytes of per-slot KDF salts (256 bits).
@@ -18,9 +20,26 @@ pub fn fill_random(dest: &mut [u8]) -> Result<(), CryptoError> {
 
 /// Generates a fixed-size array of cryptographically secure random bytes.
 pub fn random_array<const N: usize>() -> Result<[u8; N], CryptoError> {
-    let mut buf = [0u8; N];
-    fill_random(&mut buf)?;
-    Ok(buf)
+    let mut failure = false;
+    let mut word = Zeroizing::new(
+        getrandom::u64()
+            .map_err(|_| CryptoError::RngFailure)?
+            .to_ne_bytes(),
+    );
+    let out = std::array::from_fn(|i| {
+        let lane = i % 8;
+        if i > 0 && lane == 0 {
+            match getrandom::u64() {
+                Ok(val) => *word = val.to_ne_bytes(),
+                Err(_) => failure = true,
+            }
+        }
+        word[lane]
+    });
+    if failure {
+        return Err(CryptoError::RngFailure);
+    }
+    Ok(out)
 }
 
 /// Generates a random 256-bit KDF salt.

@@ -570,6 +570,10 @@ fn s08_secret_types_redact_debug_and_never_leak_material() {
     assert!(dek.ct_eq(&DataEncryptionKey::from_bytes(*sentinel)));
     assert_eq!(dek.as_bytes(), sentinel);
     assert!(DataEncryptionKey::generate().is_ok());
+    let mut random_buf = [0u8; 32];
+    rng::fill_random(&mut random_buf).unwrap();
+    assert_ne!(random_buf, [0u8; 32]);
+    assert_eq!(rng::generate_salt().unwrap().len(), SALT_LEN);
 }
 
 #[test]
