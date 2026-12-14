@@ -193,8 +193,9 @@ impl KeySlot {
                 let iterations = read_be_u32(&bytes[6..10])?;
                 let parallelism = read_be_u32(&bytes[10..14])?;
                 let params = Argon2Params::new(memory_kib, iterations, parallelism)?;
-                let mut salt = [0u8; SALT_LEN];
-                salt.copy_from_slice(&bytes[14..14 + SALT_LEN]);
+                let salt: [u8; SALT_LEN] = bytes[14..14 + SALT_LEN]
+                    .try_into()
+                    .map_err(|_| CryptoError::InvalidEncoding)?;
                 let wrapped_vrk = SealedBox::from_bytes(&bytes[14 + SALT_LEN..])?;
 
                 Ok(Self {
@@ -209,8 +210,9 @@ impl KeySlot {
                 if bytes.len() != RECOVERY_SLOT_ENCODED_LEN {
                     return Err(CryptoError::InvalidEncoding);
                 }
-                let mut salt = [0u8; SALT_LEN];
-                salt.copy_from_slice(&bytes[2..2 + SALT_LEN]);
+                let salt: [u8; SALT_LEN] = bytes[2..2 + SALT_LEN]
+                    .try_into()
+                    .map_err(|_| CryptoError::InvalidEncoding)?;
                 let wrapped_vrk = SealedBox::from_bytes(&bytes[2 + SALT_LEN..])?;
 
                 Ok(Self {
