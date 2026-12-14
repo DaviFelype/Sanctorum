@@ -1,0 +1,15 @@
+# CI-only tools, loaded on top of mise.toml when MISE_ENV=ci.
+# They stay off developer machines on purpose: fewer third-party binaries on
+# the host. Scanners come as checksum-verified binaries instead of third-party
+# GitHub Actions (strategy 000, pipeline rule 1).
+# Supply-chain rule: only pin releases published at least 7 days ago.
+# Verified against the 2026-12-06 cutoff (2026-11-29).
+
+[tools]
+uv = "0.13.10"
+semgrep = "1.187.0"
+osv-scanner = "2.7.1"
+trivy = "0.76.2"
+grype = "0.122.1"
+syft = "1.57.2"
+cosign = "3.1.6"
