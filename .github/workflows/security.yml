@@ -157,10 +157,14 @@ jobs:
           languages: ${{ matrix.language }}
           build-mode: none
           queries: security-extended
-          # The Semgrep rule tests hold insecure patterns on purpose.
+          # Exclude Semgrep negative fixtures and test-only files containing
+          # synthetic credentials or official RFC/IETF test vectors (never
+          # compiled into release binaries; still scanned by gitleaks/semgrep).
           config: |
             paths-ignore:
               - semgrep
+              - "**/tests/**"
+              - "**/*_tests.rs"
       - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           category: codeql-${{ matrix.language }}
