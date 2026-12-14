@@ -3,16 +3,19 @@
 use std::fmt;
 
 use secrecy::{ExposeSecret, SecretBox};
+use subtle::ConstantTimeEq;
+use zeroize::Zeroizing;
 
 use crate::error::CryptoError;
+use crate::rng;
 
 /// Length in bytes of symmetric keys (`VRK`, `DEK`, KEK, AEAD keys).
 pub const KEY_LEN: usize = 32;
 
 /// Compares two byte slices in constant time.
 #[must_use]
-pub fn constant_time_eq(_left: &[u8], _right: &[u8]) -> bool {
-    false
+pub fn constant_time_eq(left: &[u8], right: &[u8]) -> bool {
+    bool::from(left.ct_eq(right))
 }
 
 /// Fixed 256-bit secret key wiped on drop and redacted in `Debug`.
@@ -30,8 +33,13 @@ impl SecretKey {
     }
 
     /// Creates a `SecretKey` from a byte slice, rejecting wrong lengths.
-    pub fn from_slice(_slice: &[u8]) -> Result<Self, CryptoError> {
-        Err(CryptoError::InvalidKeyLength)
+    pub fn from_slice(slice: &[u8]) -> Result<Self, CryptoError> {
+        if slice.len() != KEY_LEN {
+            return Err(CryptoError::InvalidKeyLength);
+        }
+        let mut buf = Zeroizing::new([0u8; KEY_LEN]);
+        buf.copy_from_slice(slice);
+        Ok(Self::new(*buf))
     }
 
     /// Exposes the underlying key bytes for cryptographic operations.
@@ -42,8 +50,8 @@ impl SecretKey {
 
     /// Constant-time equality comparison against another `SecretKey`.
     #[must_use]
-    pub fn ct_eq(&self, _other: &Self) -> bool {
-        false
+    pub fn ct_eq(&self, other: &Self) -> bool {
+        constant_time_eq(self.as_bytes(), other.as_bytes())
     }
 }
 
@@ -93,8 +101,8 @@ impl SecretBytes {
 
     /// Constant-time equality comparison against another `SecretBytes`.
     #[must_use]
-    pub fn ct_eq(&self, _other: &Self) -> bool {
-        false
+    pub fn ct_eq(&self, other: &Self) -> bool {
+        constant_time_eq(self.as_bytes(), other.as_bytes())
     }
 }
 
@@ -110,7 +118,8 @@ pub struct VaultRootKey(SecretKey);
 impl VaultRootKey {
     /// Generates a new random 256-bit `VRK` from the OS CSPRNG.
     pub fn generate() -> Result<Self, CryptoError> {
-        Err(CryptoError::RngFailure)
+        let raw = Zeroizing::new(rng::random_array::<KEY_LEN>()?);
+        Ok(Self::from_bytes(*raw))
     }
 
     /// Wraps raw 32-byte key material as a `VaultRootKey`.
@@ -127,8 +136,8 @@ impl VaultRootKey {
 
     /// Constant-time equality check against another `VaultRootKey`.
     #[must_use]
-    pub fn ct_eq(&self, _other: &Self) -> bool {
-        false
+    pub fn ct_eq(&self, other: &Self) -> bool {
+        self.0.ct_eq(&other.0)
     }
 }
 
@@ -144,7 +153,8 @@ pub struct DataEncryptionKey(SecretKey);
 impl DataEncryptionKey {
     /// Generates a new random 256-bit `DEK` from the OS CSPRNG.
     pub fn generate() -> Result<Self, CryptoError> {
-        Err(CryptoError::RngFailure)
+        let raw = Zeroizing::new(rng::random_array::<KEY_LEN>()?);
+        Ok(Self::from_bytes(*raw))
     }
 
     /// Wraps raw 32-byte key material as a `DataEncryptionKey`.
@@ -161,8 +171,8 @@ impl DataEncryptionKey {
 
     /// Constant-time equality check against another `DataEncryptionKey`.
     #[must_use]
-    pub fn ct_eq(&self, _other: &Self) -> bool {
-        false
+    pub fn ct_eq(&self, other: &Self) -> bool {
+        self.0.ct_eq(&other.0)
     }
 }
 

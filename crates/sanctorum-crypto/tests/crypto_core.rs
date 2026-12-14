@@ -187,7 +187,7 @@ fn t08_keyslot_recovery_key_format_parse_and_unwrap_recovers_vrk() {
     let human_str = formatted.expose_secret();
     assert!(human_str.contains('-'));
     for ch in human_str.chars() {
-        assert!(!matches!(ch, '0' | 'O' | '1' | 'I' | 'L'));
+        assert!(!matches!(ch, 'I' | 'L' | 'O' | 'U'));
     }
 
     // Tolerates lowercase and surrounding whitespace
@@ -203,6 +203,8 @@ fn t08_keyslot_recovery_key_format_parse_and_unwrap_recovers_vrk() {
     assert_eq!(encoded.len(), RECOVERY_SLOT_ENCODED_LEN);
 
     let decoded = KeySlot::decode(&encoded).unwrap();
+    assert_eq!(decoded.salt().len(), SALT_LEN);
+    assert_eq!(decoded.wrapped_vrk().ciphertext().len(), KEY_LEN + TAG_LEN);
     let recovered = decoded.unwrap_recovery(&vault_id, &parsed).unwrap();
     assert!(recovered.ct_eq(&vrk));
 }
@@ -467,18 +469,35 @@ fn s06_recovery_key_detects_typos_transpositions_and_truncation() {
         CryptoError::InvalidRecoveryKey
     );
 
-    // Truncated
+    // Truncated & oversized inputs
     assert_eq!(
         RecoveryKey::parse(&text[..text.len() - 1]).unwrap_err(),
         CryptoError::InvalidRecoveryKey
     );
-
-    // Ambiguous character ('0', 'O', '1', 'I', 'L')
-    let with_ambiguous = format!("0{}", &text[1..]);
     assert_eq!(
-        RecoveryKey::parse(&with_ambiguous).unwrap_err(),
+        RecoveryKey::parse(&format!("{text}A")).unwrap_err(),
         CryptoError::InvalidRecoveryKey
     );
+
+    // Non-canonical trailing padding bits (last Crockford char has low 2 bits non-zero)
+    let mut non_canonical: Vec<char> = text.chars().collect();
+    if let Some(last) = non_canonical.last_mut() {
+        *last = '1'; // value 1 has LSB=1 (non-zero trailing padding bit)
+    }
+    let bad_pad: String = non_canonical.into_iter().collect();
+    assert_eq!(
+        RecoveryKey::parse(&bad_pad).unwrap_err(),
+        CryptoError::InvalidRecoveryKey
+    );
+
+    // Forbidden confusable characters in Crockford Base32 ('I', 'L', 'O', 'U')
+    for forbidden in ['I', 'L', 'O', 'U'] {
+        let with_ambiguous = format!("{forbidden}{}", &text[1..]);
+        assert_eq!(
+            RecoveryKey::parse(&with_ambiguous).unwrap_err(),
+            CryptoError::InvalidRecoveryKey
+        );
+    }
 }
 
 #[test]
@@ -525,6 +544,20 @@ fn s08_secret_types_redact_debug_and_never_leak_material() {
     assert_eq!(
         format!("{}", CryptoError::AuthenticationFailed),
         "cryptographic authentication failed"
+    );
+    for err in [
+        CryptoError::AuthenticationFailed,
+        CryptoError::InvalidKdfParams,
+        CryptoError::InvalidKeyLength,
+        CryptoError::InvalidRecoveryKey,
+        CryptoError::InvalidEncoding,
+        CryptoError::RngFailure,
+    ] {
+        assert!(!format!("{err}").is_empty());
+    }
+    assert_eq!(
+        MasterPassword::new(b"synthetic-owned".to_vec()).as_bytes(),
+        b"synthetic-owned"
     );
     assert_eq!(
         SecretKey::from_slice(&[0u8; KEY_LEN - 1]).unwrap_err(),

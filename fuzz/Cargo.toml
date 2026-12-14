@@ -1,0 +1,36 @@
+[package]
+name = "sanctorum-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "=0.4.13"
+sanctorum-crypto = { path = "../crates/sanctorum-crypto" }
+
+[workspace]
+members = ["."]
+
+[[bin]]
+name = "fuzz_keyslot_decode"
+path = "fuzz_targets/fuzz_keyslot_decode.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_recovery_parse"
+path = "fuzz_targets/fuzz_recovery_parse.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_aead_open"
+path = "fuzz_targets/fuzz_aead_open.rs"
+test = false
+doc = false
+bench = false

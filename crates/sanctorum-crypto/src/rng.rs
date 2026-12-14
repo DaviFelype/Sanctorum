@@ -12,13 +12,15 @@ pub const NONCE_LEN: usize = 24;
 pub const VAULT_ID_LEN: usize = 16;
 
 /// Fills `dest` with cryptographically secure random bytes from the OS.
-pub fn fill_random(_dest: &mut [u8]) -> Result<(), CryptoError> {
-    Err(CryptoError::RngFailure)
+pub fn fill_random(dest: &mut [u8]) -> Result<(), CryptoError> {
+    getrandom::fill(dest).map_err(|_| CryptoError::RngFailure)
 }
 
 /// Generates a fixed-size array of cryptographically secure random bytes.
 pub fn random_array<const N: usize>() -> Result<[u8; N], CryptoError> {
-    Err(CryptoError::RngFailure)
+    let mut buf = [0u8; N];
+    fill_random(&mut buf)?;
+    Ok(buf)
 }
 
 /// Generates a random 256-bit KDF salt.
