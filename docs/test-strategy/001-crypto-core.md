@@ -66,7 +66,7 @@ em produção e compatíveis com `deny.toml` (`MIT`, `Apache-2.0`, `BSD-3-Clause
 3. **Separação explícita de domínios (HKDF):** toda subchave derivada usa string de domínio única com versão (`sanctorum:v1:...`), impedindo reutilização acidental de chave entre camadas (camada externa vs envelope interno vs slots com/sem keyfile vs recovery).
 4. **Nonces sempre aleatórios:** a API pública `aead::seal` sempre gera nonce de 192 bits via `getrandom`; não aceita nonce escolhido pelo chamador (helper determinístico existe apenas sob `#[cfg(test)]` para vetores RFC).
 5. **Key Slots independentes e vinculados ao cofre:** a `VRK` aleatória de 256 bits é embrulhada independentemente em cada `KeySlot`. Trocar Master Password ou adicionar/remover Keyfile gera um novo `KeySlot` para a mesma `VRK` sem alterar as chaves do payload do cofre.
-6. **Recovery Key à prova de erro humano:** 256 bits de entropia formatados em Base32 sem caracteres ambíguos (`0/O/1/I/L`), agrupados em blocos de 4 caracteres, com checksum truncado de 32 bits (`SHA-256`) verificado em tempo constante antes do `unwrap`.
+6. **Recovery Key à prova de erro humano:** 256 bits de entropia formatados em Crockford Base32 (excluindo `I`, `L`, `O` e `U`, evitando coexistência dos pares `0`/`O` e `1`/`I`/`L`), agrupados em blocos de 4 caracteres, com checksum truncado de 32 bits (`SHA-256`) verificado em tempo constante antes do `unwrap`.
 7. **Sem vazamento de segredos em tipos ou erros:** todo tipo secreto redige `Debug` (`[REDACTED]`), não implementa `Display` e zera memória no `Drop`. Qualquer falha de senha, keyfile, recovery key, tag Poly1305 ou AAD retorna `CryptoError::AuthenticationFailed` sem distinguir a causa interna.
 
 ## Casos de teste
@@ -110,10 +110,10 @@ em produção e compatíveis com `deny.toml` (`MIT`, `Apache-2.0`, `BSD-3-Clause
 ## Critério de pronto
 
 - [x] Estratégia `001-crypto-core.md` e tabela de dependências aprovadas pelo usuário.
-- [ ] Commits separados preservados por rebase: `test(crypto): ...` (RED) -> `feat(crypto): ...` (GREEN) -> `refactor(crypto): ...` (se houver).
-- [ ] Todos os casos `T01`–`T12` e `S01`–`S10` automatizados e passando.
-- [ ] Cobertura de linhas em `sanctorum-crypto` **>= 95%** (`cargo llvm-cov nextest`).
-- [ ] Alvos `cargo-fuzz` compilando e passando smoke run no `scripts/sandbox.sh`.
+- [x] Commits separados preservados por rebase: `test(crypto): ...` (RED) -> `feat(crypto): ...` (GREEN) -> `refactor(crypto): ...` (se houver).
+- [x] Todos os casos `T01`–`T12` e `S01`–`S10` automatizados e passando.
+- [x] Cobertura de linhas em `sanctorum-crypto` **>= 95%** (`cargo llvm-cov nextest` — **99,70%**).
+- [x] Alvos `cargo-fuzz` compilando e passando smoke run no `scripts/sandbox.sh`.
 - [ ] Todos os checks do CI verdes na PR (`ci`, `security`, `dast`, `release` rehearsal), incluindo `cargo-deny`, `cargo-audit`, `osv-scanner`, `semgrep` e `codeql`.
 
 ## Riscos

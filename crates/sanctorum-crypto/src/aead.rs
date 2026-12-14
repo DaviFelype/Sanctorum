@@ -1,7 +1,10 @@
 //! Authenticated encryption with `XChaCha20-Poly1305` (192-bit random nonces).
 
+use chacha20poly1305::aead::{Aead, KeyInit, Payload};
+use chacha20poly1305::{Key, XChaCha20Poly1305, XNonce};
+
 use crate::error::CryptoError;
-use crate::rng::NONCE_LEN;
+use crate::rng::{self, NONCE_LEN};
 use crate::secret::{SecretBytes, SecretKey};
 
 /// Length in bytes of the Poly1305 authentication tag.
@@ -40,38 +43,65 @@ impl SealedBox {
     }
 
     /// Decodes from `nonce (24B) || ciphertext_with_tag`, validating minimum length.
-    pub fn from_bytes(_bytes: &[u8]) -> Result<Self, CryptoError> {
-        Err(CryptoError::InvalidEncoding)
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self, CryptoError> {
+        if bytes.len() < MIN_SEALED_LEN {
+            return Err(CryptoError::InvalidEncoding);
+        }
+        let mut nonce = [0u8; NONCE_LEN];
+        nonce.copy_from_slice(&bytes[..NONCE_LEN]);
+        let ciphertext = bytes[NONCE_LEN..].to_vec();
+        Ok(Self { nonce, ciphertext })
     }
 }
 
+fn seal_with_explicit_nonce(
+    key: &SecretKey,
+    nonce: [u8; NONCE_LEN],
+    aad: &[u8],
+    plaintext: &[u8],
+) -> Result<SealedBox, CryptoError> {
+    let cipher = XChaCha20Poly1305::new(&Key::from(*key.as_bytes()));
+    let xnonce = XNonce::from(nonce);
+    let ciphertext = cipher
+        .encrypt(
+            &xnonce,
+            Payload {
+                msg: plaintext,
+                aad,
+            },
+        )
+        .map_err(|_| CryptoError::AuthenticationFailed)?;
+    Ok(SealedBox { nonce, ciphertext })
+}
+
 /// Encrypts `plaintext` with `XChaCha20-Poly1305` using a fresh random 192-bit nonce.
-pub fn seal(_key: &SecretKey, _aad: &[u8], _plaintext: &[u8]) -> Result<SealedBox, CryptoError> {
-    Err(CryptoError::AuthenticationFailed)
+pub fn seal(key: &SecretKey, aad: &[u8], plaintext: &[u8]) -> Result<SealedBox, CryptoError> {
+    let nonce = rng::generate_nonce()?;
+    seal_with_explicit_nonce(key, nonce, aad, plaintext)
 }
 
 /// Authenticates and decrypts a `SealedBox` into zeroizing memory.
-pub fn open(
-    _key: &SecretKey,
-    _aad: &[u8],
-    _sealed: &SealedBox,
-) -> Result<SecretBytes, CryptoError> {
-    Err(CryptoError::AuthenticationFailed)
+pub fn open(key: &SecretKey, aad: &[u8], sealed: &SealedBox) -> Result<SecretBytes, CryptoError> {
+    if sealed.ciphertext.len() < TAG_LEN {
+        return Err(CryptoError::AuthenticationFailed);
+    }
+    let cipher = XChaCha20Poly1305::new(&Key::from(*key.as_bytes()));
+    let xnonce = XNonce::from(sealed.nonce);
+    let plaintext = cipher
+        .decrypt(
+            &xnonce,
+            Payload {
+                msg: &sealed.ciphertext,
+                aad,
+            },
+        )
+        .map_err(|_| CryptoError::AuthenticationFailed)?;
+    Ok(SecretBytes::new(plaintext))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// Deterministic sealing strictly inside `#[cfg(test)]` for official IETF draft vectors.
-    fn seal_with_nonce(
-        _key: &SecretKey,
-        _nonce: [u8; NONCE_LEN],
-        _aad: &[u8],
-        _plaintext: &[u8],
-    ) -> Result<SealedBox, CryptoError> {
-        Err(CryptoError::AuthenticationFailed)
-    }
 
     /// T03: `draft-irtf-cfrg-xchacha` Appendix A.3.1 official XChaCha20-Poly1305 vector.
     #[test]
@@ -103,7 +133,7 @@ mod tests {
             0x78, 0x0a, 0xcf, 0x49,
         ];
 
-        let sealed = seal_with_nonce(&key, nonce, &aad, plaintext).unwrap();
+        let sealed = seal_with_explicit_nonce(&key, nonce, &aad, plaintext).unwrap();
         assert_eq!(sealed.nonce(), &nonce);
         assert_eq!(sealed.ciphertext(), expected_ct);
 
