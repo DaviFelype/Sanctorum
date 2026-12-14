@@ -1,0 +1,14 @@
+rules:
+  - id: rust-no-network
+    languages: [rust]
+    pattern-either:
+      - pattern: TcpListener::bind(...)
+      - pattern: std::net::TcpListener::bind(...)
+      - pattern: TcpStream::connect(...)
+      - pattern: std::net::TcpStream::connect(...)
+      - pattern: UdpSocket::bind(...)
+      - pattern: std::net::UdpSocket::bind(...)
+    message: >-
+      Sanctorum is strictly offline (--network=none, ADR-0003). Never open
+      network sockets in application code.
+    severity: ERROR

@@ -1,0 +1,4 @@
+# Test files under semgrep/ intentionally hold insecure patterns; tested via `semgrep --test`.
+semgrep/
+target/
+fuzz/target/

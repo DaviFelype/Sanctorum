@@ -1,0 +1,21 @@
+rules:
+  - id: rust-no-shell
+    languages: [rust]
+    patterns:
+      - pattern-either:
+          - pattern: Command::new($SHELL)
+          - pattern: std::process::Command::new($SHELL)
+      - metavariable-regex:
+          metavariable: $SHELL
+          regex: ^"(/usr)?(/bin/)?(sh|bash|dash|zsh|fish)"$
+    message: >-
+      Never invoke a shell from Rust: vault fields could inject commands
+      (ADR-0003). Execute programs directly with .arg() or avoid process spawning.
+    severity: ERROR
+  - id: rust-no-shell-c-flag
+    languages: [rust]
+    pattern: $COMMAND.arg("-c")
+    message: >-
+      Passing "-c" usually invokes shell command parsing. Never pass strings to
+      a shell interpreter (ADR-0003).
+    severity: ERROR
